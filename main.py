@@ -17,11 +17,13 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 # Get monitor dimensions
 monitor_width, monitor_height = pyautogui.size()
 
+# Global process placeholder
+process = None
+
 def info(message: str) -> None:
     """Create a notification window and display the given message."""
     info_window = tk.Tk()
     info_window.title("Info")
-    info_window.iconbitmap("./assets/mouse-icon.ico")
     info_window.iconbitmap(icon_path)
     info_window.geometry("300x200")
     info_label = tk.Label(info_window, text=message)
@@ -44,7 +46,7 @@ def jiggle() -> None:
 def startproc(status_circle: tk.Label, green_circle) -> None:
     """Start the jiggle process."""
     global process
-    if process.is_alive():
+    if process is not None and process.is_alive():
         root.bell()
         info("MJ already running")
         return
@@ -62,11 +64,12 @@ def startproc(status_circle: tk.Label, green_circle) -> None:
 def stopproc(status_circle: tk.Label, red_circle) -> None:
     """Stop the jiggle process."""
     global process
-    if not process.is_alive():
+    if process is None or not process.is_alive():
         root.bell()
         info("MJ is not running")
         return
     process.terminate()
+    process = None
     status_circle.configure(image=red_circle)
     status_circle.image = red_circle
     root.update()
@@ -74,7 +77,7 @@ def stopproc(status_circle: tk.Label, red_circle) -> None:
 def safe_close() -> None:
     """Stop the jiggle process and close the window safely."""
     global process
-    if process.is_alive():
+    if process is not None and process.is_alive():
         process.terminate()
     root.destroy()
 
@@ -87,6 +90,7 @@ def create_circle_image(diameter, color):
 
 def main() -> None:
     """Main function to run the application."""
+    multiprocessing.freeze_support()  # for macOS and Windows compatibility
     global root
     root = tk.Tk()
     root.title("MJ")
@@ -112,5 +116,5 @@ def main() -> None:
     root.mainloop()
 
 if __name__ == "__main__":
-    process = multiprocessing.Process(target=jiggle)
+    process = None
     main()
