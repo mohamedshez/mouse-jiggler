@@ -24,6 +24,11 @@
 
 ```bash
 pip install -r requirements.txt
+deactivate
+rm -rf venv     
+python -m venv venv
+. venv/bin/activate
+pip install -r requirements.txt --no-cache-dir
 ```
 
 Run the app by executing the following command in the terminal:

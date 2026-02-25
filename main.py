@@ -8,6 +8,12 @@ from random import randint
 from functools import partial
 from PIL import Image, ImageDraw, ImageTk
 
+# Keep PyAutoGUI fail-safe enabled (recommended)
+pyautogui.FAILSAFE = True
+
+# Safety margin to avoid screen corners/edges
+MARGIN = 50
+
 # Get the absolute path to the icon file
 icon_path = os.path.join(os.path.dirname(__file__), 'assets', 'mouse-icon.ico')
 
@@ -33,8 +39,9 @@ def info(message: str) -> None:
 def jiggle() -> None:
     """Function to jiggle the mouse."""
     while True:
-        x = randint(0, monitor_width)
-        y = randint(0, monitor_height)
+        # Stay away from the edges to avoid (0, 0) and other corners
+        x = randint(MARGIN, max(MARGIN + 1, monitor_width - MARGIN))
+        y = randint(MARGIN, max(MARGIN + 1, monitor_height - MARGIN))
         pyautogui.moveTo(x, y, 0.25)
         sleep(5)
         pyautogui.press('shift')
