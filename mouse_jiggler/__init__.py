@@ -1,0 +1,3 @@
+"""Mouse Jiggler application package."""
+
+
