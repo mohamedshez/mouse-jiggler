@@ -2,7 +2,7 @@
 
 ## Description
 
-> This application keeps your computer active by moving the mouse cursor at intervals, preventing sleep mode and maintaining activity for apps like Microsoft Teams. It has a user-friendly interface with start/stop buttons for easy control, ensuring your computer stays awake and connected.
+> This application keeps your computer active by moving the mouse cursor at set intervals, preventing sleep mode and keeping the machine active. It has a user-friendly interface with start/stop buttons for easy control, ensuring your computer stays awake and connected.
 
 ## Features
 - Start/Stop Mouse Jiggler: Easily start or stop the mouse jiggling process using the provided buttons on the user interface.
