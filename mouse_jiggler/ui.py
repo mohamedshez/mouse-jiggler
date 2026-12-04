@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 from time import monotonic
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -14,6 +15,24 @@ from .preferences import PreferenceStore, UserPreferences
 from .theme import AUTO_THEME, palette_for_theme, resolve_theme_mode
 
 LOGGER = logging.getLogger(__name__)
+
+# San Francisco only exists on macOS; Windows ships Segoe UI.
+if sys.platform == "win32":
+    DISPLAY_FONT = "Segoe UI"
+    TEXT_FONT = "Segoe UI"
+elif sys.platform == "darwin":
+    DISPLAY_FONT = "SF Pro Display"
+    TEXT_FONT = "SF Pro Text"
+else:
+    DISPLAY_FONT = "TkDefaultFont"
+    TEXT_FONT = "TkDefaultFont"
+
+if sys.platform == "win32":
+    KEEP_AWAKE_HINT = "On Windows, Start also tells your PC to stay awake while this app is running."
+else:
+    KEEP_AWAKE_HINT = "On macOS, Start also tells your Mac to stay awake while this app is running."
+
+QUIT_SHORTCUT_LABEL = "Command+Q" if sys.platform == "darwin" else "Ctrl+Q"
 
 
 class MouseJigglerApp:
@@ -55,7 +74,7 @@ class MouseJigglerApp:
         self._detail_text = tk.StringVar(value="Pick a mode, then click Start.")
         self._runtime_text = tk.StringVar(value="Not running")
         self._footer_text = tk.StringVar(
-            value="Tip: press Enter to start, Esc to stop, and Command/Ctrl+Q to quit."
+            value=f"Tip: press Enter to start, Esc to stop, and {QUIT_SHORTCUT_LABEL} to quit."
         )
         self._preset_name = tk.StringVar(value=self._preferences.preset_name or self._config.default_preset_name)
         self._preset_description = tk.StringVar(value="")
@@ -173,29 +192,29 @@ class MouseJigglerApp:
 
         style.configure("Card.TFrame")
         style.configure("Surface.TFrame")
-        style.configure("Title.TLabel", font=("SF Pro Display", 18, "bold"))
-        style.configure("Subtitle.TLabel", font=("SF Pro Text", 10))
-        style.configure("PageHint.TLabel", font=("SF Pro Text", 10))
-        style.configure("SectionText.TLabel", font=("SF Pro Text", 11))
-        style.configure("SectionHint.TLabel", font=("SF Pro Text", 10))
+        style.configure("Title.TLabel", font=(DISPLAY_FONT, 18, "bold"))
+        style.configure("Subtitle.TLabel", font=(TEXT_FONT, 10))
+        style.configure("PageHint.TLabel", font=(TEXT_FONT, 10))
+        style.configure("SectionText.TLabel", font=(TEXT_FONT, 11))
+        style.configure("SectionHint.TLabel", font=(TEXT_FONT, 10))
         style.configure("Section.TLabelframe", padding=12)
-        style.configure("Section.TLabelframe.Label", font=("SF Pro Text", 10, "bold"))
-        style.configure("StatusTitle.TLabel", font=("SF Pro Text", 12, "bold"))
+        style.configure("Section.TLabelframe.Label", font=(TEXT_FONT, 10, "bold"))
+        style.configure("StatusTitle.TLabel", font=(TEXT_FONT, 12, "bold"))
         style.configure("StatusDetail.TLabel")
-        style.configure("Runtime.TLabel", padding=(10, 4), font=("SF Pro Text", 10, "bold"))
+        style.configure("Runtime.TLabel", padding=(10, 4), font=(TEXT_FONT, 10, "bold"))
         style.configure(
             "Primary.TButton",
-            font=("SF Pro Text", 11, "bold"),
+            font=(TEXT_FONT, 11, "bold"),
             padding=(18, 10),
         )
         style.configure(
             "Secondary.TButton",
-            font=("SF Pro Text", 11, "bold"),
+            font=(TEXT_FONT, 11, "bold"),
             padding=(18, 10),
         )
         style.configure(
             "Danger.TButton",
-            font=("SF Pro Text", 11, "bold"),
+            font=(TEXT_FONT, 11, "bold"),
             padding=(18, 10),
         )
         style.configure("TButton", padding=(16, 9))
@@ -208,6 +227,14 @@ class MouseJigglerApp:
         if not self._config.icon_path.exists():
             LOGGER.warning("Icon file not found: %s", self._config.icon_path)
             return
+
+        if sys.platform == "win32":
+            # A native .ico gives Windows the right sizes for the title bar and taskbar.
+            try:
+                self._root.iconbitmap(default=str(self._config.icon_path))
+                return
+            except tk.TclError as exc:
+                LOGGER.warning("Unable to set the Windows icon, falling back: %s", exc)
 
         try:
             with Image.open(self._config.icon_path) as icon_image:
@@ -222,7 +249,8 @@ class MouseJigglerApp:
     def _bind_shortcuts(self) -> None:
         self._root.bind("<Return>", lambda _event: self.start())
         self._root.bind("<Escape>", lambda _event: self.stop())
-        self._root.bind("<Command-q>", lambda _event: self.close())
+        if sys.platform == "darwin":
+            self._root.bind("<Command-q>", lambda _event: self.close())
         self._root.bind("<Control-q>", lambda _event: self.close())
 
     def _build_header(self, parent: ttk.Frame) -> None:
@@ -397,7 +425,7 @@ class MouseJigglerApp:
     def _build_footer(self, parent: ttk.Frame) -> None:
         macos_hint_label = ttk.Label(
             parent,
-            text="On macOS, Start also tells your Mac to stay awake while this app is running.",
+            text=KEEP_AWAKE_HINT,
             style="PageHint.TLabel",
             justify="left",
         )
@@ -764,24 +792,24 @@ class MouseJigglerApp:
         button_padding = (18 + (size_mode * 4), 10 + (size_mode * 2))
         input_padding = (8 + (size_mode * 2), 4 + size_mode)
 
-        self._style.configure("Title.TLabel", font=("SF Pro Display", title_size, "bold"))
-        self._style.configure("Subtitle.TLabel", font=("SF Pro Text", subtitle_size))
-        self._style.configure("PageHint.TLabel", font=("SF Pro Text", hint_size))
-        self._style.configure("SectionText.TLabel", font=("SF Pro Text", 11 + size_mode))
-        self._style.configure("SectionHint.TLabel", font=("SF Pro Text", hint_size))
+        self._style.configure("Title.TLabel", font=(DISPLAY_FONT, title_size, "bold"))
+        self._style.configure("Subtitle.TLabel", font=(TEXT_FONT, subtitle_size))
+        self._style.configure("PageHint.TLabel", font=(TEXT_FONT, hint_size))
+        self._style.configure("SectionText.TLabel", font=(TEXT_FONT, 11 + size_mode))
+        self._style.configure("SectionHint.TLabel", font=(TEXT_FONT, hint_size))
         self._style.configure("Section.TLabelframe", padding=12 + (size_mode * 4))
-        self._style.configure("Section.TLabelframe.Label", font=("SF Pro Text", section_size, "bold"))
-        self._style.configure("StatusTitle.TLabel", font=("SF Pro Text", status_size, "bold"))
-        self._style.configure("StatusDetail.TLabel", font=("SF Pro Text", subtitle_size + 1))
-        self._style.configure("Runtime.TLabel", font=("SF Pro Text", hint_size, "bold"), padding=(12 + (size_mode * 2), 5 + size_mode))
-        self._style.configure("TButton", font=("SF Pro Text", 11 + size_mode), padding=button_padding)
-        self._style.configure("Primary.TButton", font=("SF Pro Text", 11 + size_mode, "bold"), padding=button_padding)
-        self._style.configure("Secondary.TButton", font=("SF Pro Text", 11 + size_mode, "bold"), padding=button_padding)
-        self._style.configure("Danger.TButton", font=("SF Pro Text", 11 + size_mode, "bold"), padding=button_padding)
-        self._style.configure("TCombobox", font=("SF Pro Text", 11 + size_mode), padding=input_padding)
-        self._style.configure("Focus.TCombobox", font=("SF Pro Text", 12 + size_mode, "bold"), padding=(12 + (size_mode * 3), 8 + (size_mode * 2)))
-        self._style.configure("TSpinbox", font=("SF Pro Text", 11 + size_mode), padding=input_padding)
-        self._style.configure("TCheckbutton", font=("SF Pro Text", 11 + size_mode))
+        self._style.configure("Section.TLabelframe.Label", font=(TEXT_FONT, section_size, "bold"))
+        self._style.configure("StatusTitle.TLabel", font=(TEXT_FONT, status_size, "bold"))
+        self._style.configure("StatusDetail.TLabel", font=(TEXT_FONT, subtitle_size + 1))
+        self._style.configure("Runtime.TLabel", font=(TEXT_FONT, hint_size, "bold"), padding=(12 + (size_mode * 2), 5 + size_mode))
+        self._style.configure("TButton", font=(TEXT_FONT, 11 + size_mode), padding=button_padding)
+        self._style.configure("Primary.TButton", font=(TEXT_FONT, 11 + size_mode, "bold"), padding=button_padding)
+        self._style.configure("Secondary.TButton", font=(TEXT_FONT, 11 + size_mode, "bold"), padding=button_padding)
+        self._style.configure("Danger.TButton", font=(TEXT_FONT, 11 + size_mode, "bold"), padding=button_padding)
+        self._style.configure("TCombobox", font=(TEXT_FONT, 11 + size_mode), padding=input_padding)
+        self._style.configure("Focus.TCombobox", font=(TEXT_FONT, 12 + size_mode, "bold"), padding=(12 + (size_mode * 3), 8 + (size_mode * 2)))
+        self._style.configure("TSpinbox", font=(TEXT_FONT, 11 + size_mode), padding=input_padding)
+        self._style.configure("TCheckbutton", font=(TEXT_FONT, 11 + size_mode))
 
     def _apply_scaled_section_spacing(self, size_mode: int) -> None:
         base_pad = 12 + (size_mode * 4)

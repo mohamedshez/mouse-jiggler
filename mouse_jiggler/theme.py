@@ -38,8 +38,27 @@ def normalize_theme_mode(theme_mode: str) -> str:
     return AUTO_THEME
 
 
+_WINDOWS_PERSONALIZE_KEY = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+
+
+def _detect_windows_theme() -> str:
+    """Read the Windows "app mode" setting (0 means dark) from the registry."""
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _WINDOWS_PERSONALIZE_KEY) as key:
+            apps_use_light_theme, _value_type = winreg.QueryValueEx(key, "AppsUseLightTheme")
+    except (ImportError, OSError):
+        return LIGHT_THEME
+
+    return DARK_THEME if apps_use_light_theme == 0 else LIGHT_THEME
+
+
 def detect_system_theme() -> str:
-    """Best-effort system theme detection with macOS support."""
+    """Best-effort system theme detection with macOS and Windows support."""
+    if sys.platform == "win32":
+        return _detect_windows_theme()
+
     if sys.platform != "darwin":
         return LIGHT_THEME
 

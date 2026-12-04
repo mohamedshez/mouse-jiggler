@@ -1,8 +1,9 @@
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 from mouse_jiggler.activity import JigglerService, KeepAwakeManager, _random_coordinate, run_jiggler
-from mouse_jiggler.config import AppConfig
+from mouse_jiggler.config import AppConfig, _resolve_base_dir
 
 
 class FakeKeepAwakeManager(KeepAwakeManager):
@@ -145,6 +146,24 @@ class ActivityTests(unittest.TestCase):
 
         self.assertFalse(service.is_running)
         self.assertEqual(fake_keep_awake.stop_calls, 1)
+
+    @patch("mouse_jiggler.activity.sys.platform", "win32")
+    def test_keep_awake_sets_and_clears_windows_execution_state(self) -> None:
+        manager = KeepAwakeManager()
+
+        with patch("mouse_jiggler.activity._set_windows_execution_state", return_value=True) as mock_set_state:
+            self.assertTrue(manager.start(4321))
+            mock_set_state.assert_called_once_with(0x80000003)
+
+            manager.stop()
+            self.assertEqual(mock_set_state.call_args_list[-1].args, (0x80000000,))
+
+            manager.stop()
+            self.assertEqual(mock_set_state.call_count, 2)
+
+    def test_bundled_app_reads_assets_from_pyinstaller_folder(self) -> None:
+        with patch("mouse_jiggler.config.sys._MEIPASS", "/bundle", create=True):
+            self.assertEqual(_resolve_base_dir(), Path("/bundle"))
 
 
 if __name__ == "__main__":

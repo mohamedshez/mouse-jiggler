@@ -1,10 +1,24 @@
 from __future__ import annotations
 
 import logging
+import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+
+def _resolve_base_dir() -> Path:
+    """Return the folder holding bundled resources.
+
+    A PyInstaller build (the Windows .exe) unpacks its data files into the
+    folder named by ``sys._MEIPASS``; a source checkout uses the repo root.
+    """
+    bundle_dir = getattr(sys, "_MEIPASS", None)
+    if bundle_dir:
+        return Path(bundle_dir)
+    return Path(__file__).resolve().parent.parent
+
+
+BASE_DIR = _resolve_base_dir()
 ASSETS_DIR = BASE_DIR / "assets"
 
 
