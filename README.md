@@ -9,12 +9,13 @@
 - Presets and Quick Settings: Pick from `Gentle`, `Balanced`, or `Active`, then fine-tune timing, move duration, and edge margin.
 - Live Status Panel: See whether the jiggler is running, how long it has been active, and what it is currently doing.
 - Keyboard Activity Toggle: Optionally add keyboard nudges for stricter idle detection, or keep the app mouse-only.
-- Appearance Modes: Choose `Auto`, `Light`, or `Dark`. In `Auto`, the app follows the system theme on macOS.
+- Appearance Modes: Choose `Auto`, `Light`, or `Dark`. In `Auto`, the app follows the system theme on macOS and Windows.
 - Saved Preferences: The app remembers your window size, selected preset, custom settings, keyboard toggle, and appearance mode between runs.
 - Safe Close: Ensures the jiggler process is terminated safely when closing the application.
 - Logging: Logs important events and errors for debugging and monitoring purposes.
+- Windows Sleep Prevention: When the jiggler is running on Windows, the app asks Windows to keep the system and display awake until you stop it or close the app.
 - macOS Sleep Prevention: When the jiggler is running on macOS, the app starts the built-in `caffeinate` helper so idle power-saving sleep does not stop the application.
-- Cross-Platform: Works on multiple operating systems, including macOS.
+- Cross-Platform: Works on Windows and macOS. A ready-to-run Windows `.exe` is published with each release.
 
 ## Project structure
 
@@ -24,6 +25,24 @@ The codebase is organized into small modules so it is easier to read and configu
 - `mouse_jiggler/config.py` – central application settings.
 - `mouse_jiggler/activity.py` – background process and macOS keep-awake logic.
 - `mouse_jiggler/ui.py` – Tkinter user interface.
+
+## Windows download
+
+You do not need Python to run the app on Windows.
+
+1. Open the [latest release](https://github.com/mohamedshez/mouse-jiggler/releases/latest) and download `MouseJiggler-<version>-windows-x64.zip`.
+2. Right-click the zip and choose **Extract All**.
+3. Open the `MouseJiggler` folder and run `MouseJiggler.exe`. Keep the `_internal` folder next to it.
+
+The app is not code-signed, so Windows SmartScreen may show a warning the first time. Choose **More info**, then **Run anyway**.
+
+Settings are saved in `%APPDATA%\Mouse Jiggler\settings.json`.
+
+### Build the Windows app yourself
+
+On a Windows machine with Python installed, run `build_windows.bat`. The app is written to `dist\MouseJiggler\MouseJiggler.exe`.
+
+Releases are built by GitHub Actions: pushing a version tag such as `v2.0.0` runs `.github/workflows/windows-release.yml`, which tests, builds, zips and publishes the release.
 
 ## Dependencies
 - Python: The application is written in Python and requires the Python interpreter to run.

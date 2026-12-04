@@ -1,0 +1,78 @@
+name: Windows release
+
+# Pushing a version tag (for example v2.0.0) builds the Windows app, zips it
+# and publishes it as a GitHub release. "Run workflow" builds the zip only.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-build.txt
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build exe
+        run: >
+          python -m PyInstaller --noconfirm --clean --windowed
+          --name MouseJiggler
+          --icon assets\mouse-icon.ico
+          --add-data "assets;assets"
+          main.py
+
+      - name: Smoke test exe
+        shell: pwsh
+        run: |
+          $app = Start-Process -FilePath dist\MouseJiggler\MouseJiggler.exe -PassThru
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) {
+            throw "MouseJiggler.exe exited early with code $($app.ExitCode)"
+          }
+          Stop-Process -Id $app.Id -Force
+          Write-Host "MouseJiggler.exe started and stayed running."
+
+      - name: Package zip
+        id: package
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
+          $zip = "MouseJiggler-$version-windows-x64.zip"
+          Copy-Item README.md, LICENSE -Destination dist\MouseJiggler
+          Compress-Archive -Path dist\MouseJiggler -DestinationPath $zip
+          (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + "  $zip" | Out-File "$zip.sha256" -Encoding ascii
+          "zip=$zip" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MouseJiggler-windows-x64
+          path: |
+            ${{ steps.package.outputs.zip }}
+            ${{ steps.package.outputs.zip }}.sha256
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$env:GITHUB_REF_NAME"
+          "${{ steps.package.outputs.zip }}"
+          "${{ steps.package.outputs.zip }}.sha256"
+          --title "Mouse Jiggler $env:GITHUB_REF_NAME"
+          --notes-file RELEASE_NOTES.md
+          --latest

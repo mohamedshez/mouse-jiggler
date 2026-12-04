@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -65,6 +66,10 @@ class PreferenceStore:
 def _default_preferences_path() -> Path:
     if sys.platform == "darwin":
         base_dir = Path.home() / "Library" / "Application Support" / "Mouse Jiggler"
+    elif sys.platform == "win32":
+        app_data = os.environ.get("APPDATA")
+        roaming_dir = Path(app_data) if app_data else Path.home() / "AppData" / "Roaming"
+        base_dir = roaming_dir / "Mouse Jiggler"
     else:
         base_dir = Path.home() / ".mouse-jiggler"
     return base_dir / "settings.json"

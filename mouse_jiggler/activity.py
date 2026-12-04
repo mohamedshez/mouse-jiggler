@@ -48,13 +48,44 @@ def run_jiggler(config: AppConfig) -> None:
         sleep(config.pause_seconds)
 
 
+# SetThreadExecutionState flags (Windows).
+_ES_CONTINUOUS = 0x80000000
+_ES_SYSTEM_REQUIRED = 0x00000001
+_ES_DISPLAY_REQUIRED = 0x00000002
+
+
+def _set_windows_execution_state(flags: int) -> bool:
+    """Ask Windows to keep (or stop keeping) the system and display awake."""
+    try:
+        import ctypes
+
+        return bool(ctypes.windll.kernel32.SetThreadExecutionState(flags))
+    except (AttributeError, OSError) as exc:
+        LOGGER.warning("Unable to change the Windows keep-awake state: %s", exc)
+        return False
+
+
 class KeepAwakeManager:
-    """Manage the optional macOS keep-awake helper process."""
+    """Keep the computer awake while the jiggler runs.
+
+    macOS uses the built-in ``caffeinate`` helper process. Windows uses
+    ``SetThreadExecutionState``, which lasts until it is cleared or the app
+    exits. Other platforms rely on the mouse movement alone.
+    """
 
     def __init__(self) -> None:
         self._process: Optional[subprocess.Popen[bytes]] = None
+        self._windows_state_active = False
 
     def start(self, target_pid: Optional[int] = None) -> bool:
+        if sys.platform == "win32":
+            self._windows_state_active = _set_windows_execution_state(
+                _ES_CONTINUOUS | _ES_SYSTEM_REQUIRED | _ES_DISPLAY_REQUIRED
+            )
+            if self._windows_state_active:
+                LOGGER.info("Started Windows keep-awake state")
+            return self._windows_state_active
+
         if sys.platform != "darwin":
             return False
 
@@ -83,6 +114,10 @@ class KeepAwakeManager:
         return True
 
     def stop(self) -> None:
+        if self._windows_state_active:
+            _set_windows_execution_state(_ES_CONTINUOUS)
+            self._windows_state_active = False
+
         process = self._process
         if process is None:
             return

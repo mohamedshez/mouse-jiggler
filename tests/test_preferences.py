@@ -1,8 +1,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from mouse_jiggler.preferences import PreferenceStore, UserPreferences
+from mouse_jiggler.preferences import PreferenceStore, UserPreferences, _default_preferences_path
 
 
 class PreferenceStoreTests(unittest.TestCase):
@@ -35,6 +36,14 @@ class PreferenceStoreTests(unittest.TestCase):
             loaded = store.load()
 
         self.assertEqual(loaded, UserPreferences())
+
+    @patch("mouse_jiggler.preferences.sys.platform", "win32")
+    def test_windows_preferences_live_in_appdata(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            with patch.dict("mouse_jiggler.preferences.os.environ", {"APPDATA": temp_dir}):
+                settings_path = _default_preferences_path()
+
+            self.assertEqual(settings_path, Path(temp_dir) / "Mouse Jiggler" / "settings.json")
 
 
 if __name__ == "__main__":
