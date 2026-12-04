@@ -20,6 +20,7 @@ class UserPreferences:
     pause_seconds: Optional[float] = None
     move_duration: Optional[float] = None
     margin: Optional[int] = None
+    movement_size: Optional[int] = None
     use_keyboard_nudge: bool = True
     theme_mode: str = AUTO_THEME
     advanced_mode: bool = False
@@ -33,6 +34,7 @@ class UserPreferences:
             pause_seconds=_safe_float(data.get("pause_seconds")),
             move_duration=_safe_float(data.get("move_duration")),
             margin=_safe_int(data.get("margin")),
+            movement_size=_safe_int(data.get("movement_size")),
             use_keyboard_nudge=bool(data.get("use_keyboard_nudge", True)),
             theme_mode=normalize_theme_mode(str(data.get("theme_mode") or AUTO_THEME)),
             advanced_mode=bool(data.get("advanced_mode", False)),

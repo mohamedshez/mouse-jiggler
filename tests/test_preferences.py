@@ -17,6 +17,7 @@ class PreferenceStoreTests(unittest.TestCase):
                 pause_seconds=20.0,
                 move_duration=0.3,
                 margin=80,
+                movement_size=120,
                 use_keyboard_nudge=False,
                 theme_mode="Dark",
                 advanced_mode=True,
