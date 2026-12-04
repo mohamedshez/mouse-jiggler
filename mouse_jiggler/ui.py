@@ -71,9 +71,9 @@ class MouseJigglerApp:
         self._wrap_labels: List[tk.Widget] = []
         self._status_images: Dict[str, ImageTk.PhotoImage] = {}
         self._status_circle: Optional[ttk.Label] = None
-        self._status_frame: Optional[ttk.LabelFrame] = None
+        self._status_frame: Optional[ttk.Frame] = None
         self._actions_frame: Optional[ttk.Frame] = None
-        self._settings_frame: Optional[ttk.LabelFrame] = None
+        self._settings_frame: Optional[ttk.Frame] = None
         self._advanced_settings_frame: Optional[ttk.Frame] = None
         self._start_button: Optional[ttk.Button] = None
         self._stop_button: Optional[ttk.Button] = None
@@ -357,8 +357,7 @@ class MouseJigglerApp:
         style.configure("PageHint.TLabel", font=(TEXT_FONT, 10))
         style.configure("SectionText.TLabel", font=(TEXT_FONT, 11))
         style.configure("SectionHint.TLabel", font=(TEXT_FONT, 10))
-        style.configure("Section.TLabelframe", padding=12)
-        style.configure("Section.TLabelframe.Label", font=(TEXT_FONT, 10, "bold"))
+        style.configure("Section.TFrame", relief="solid", borderwidth=1)
         style.configure("StatusTitle.TLabel", font=(TEXT_FONT, 12, "bold"))
         style.configure("StatusDetail.TLabel")
         style.configure("Runtime.TLabel", padding=(10, 4), font=(TEXT_FONT, 10, "bold"))
@@ -429,7 +428,7 @@ class MouseJigglerApp:
         self._track_wrap_label(subtitle_label)
 
     def _build_status_card(self, parent: ttk.Frame) -> None:
-        status_frame = ttk.LabelFrame(parent, text="", style="Section.TLabelframe")
+        status_frame = ttk.Frame(parent, style="Section.TFrame", padding=14)
         status_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 12))
         status_frame.columnconfigure(0, weight=0)
         status_frame.columnconfigure(1, weight=1)
@@ -459,7 +458,7 @@ class MouseJigglerApp:
         )
 
     def _build_settings_card(self, parent: ttk.Frame) -> None:
-        settings_frame = ttk.LabelFrame(parent, text="", style="Section.TLabelframe")
+        settings_frame = ttk.Frame(parent, style="Section.TFrame", padding=14)
         settings_frame.grid(row=3, column=0, sticky="nsew", pady=(0, 12))
         settings_frame.columnconfigure(0, weight=1)
         self._settings_frame = settings_frame
@@ -842,8 +841,15 @@ class MouseJigglerApp:
         self._style.configure("PageHint.TLabel", background=palette.page_background, foreground=palette.secondary_text_color)
         self._style.configure("SectionText.TLabel", background=palette.surface_background, foreground=palette.text_color)
         self._style.configure("SectionHint.TLabel", background=palette.surface_background, foreground=palette.secondary_text_color)
-        self._style.configure("Section.TLabelframe", background=palette.surface_background, bordercolor=palette.surface_border, relief="solid")
-        self._style.configure("Section.TLabelframe.Label", background=palette.page_background, foreground=palette.text_color)
+        self._style.configure(
+            "Section.TFrame",
+            background=palette.surface_background,
+            bordercolor=palette.surface_border,
+            lightcolor=palette.surface_border,
+            darkcolor=palette.surface_border,
+            relief="solid",
+            borderwidth=1,
+        )
         self._style.configure("StatusTitle.TLabel", background=palette.surface_background, foreground=palette.text_color)
         self._style.configure("StatusDetail.TLabel", background=palette.surface_background, foreground=palette.secondary_text_color)
         self._style.configure(
@@ -981,6 +987,10 @@ class MouseJigglerApp:
             )
 
         self._style.configure(style_name, background=palette.surface_background)
+        self._style.map(
+            style_name,
+            background=[("disabled", palette.surface_background), ("active", palette.surface_background)],
+        )
         return style_name
 
     def _schedule_theme_poll(self) -> None:
@@ -1060,8 +1070,6 @@ class MouseJigglerApp:
         self._style.configure("PageHint.TLabel", font=(TEXT_FONT, hint_size))
         self._style.configure("SectionText.TLabel", font=(TEXT_FONT, 11 + size_mode))
         self._style.configure("SectionHint.TLabel", font=(TEXT_FONT, hint_size))
-        self._style.configure("Section.TLabelframe", padding=12 + (size_mode * 4))
-        self._style.configure("Section.TLabelframe.Label", font=(TEXT_FONT, section_size, "bold"))
         self._style.configure("StatusTitle.TLabel", font=(TEXT_FONT, status_size, "bold"))
         self._style.configure("StatusDetail.TLabel", font=(TEXT_FONT, subtitle_size + 1))
         self._style.configure("Runtime.TLabel", font=(TEXT_FONT, hint_size, "bold"), padding=(12 + (size_mode * 2), 5 + size_mode))
@@ -1086,6 +1094,9 @@ class MouseJigglerApp:
         for frame in (self._status_frame, self._actions_frame, self._settings_frame):
             if frame is not None:
                 frame.grid_configure(pady=(0, base_pad))
+        for card in (self._status_frame, self._settings_frame):
+            if card is not None:
+                card.configure(padding=14 + (size_mode * 4))
         if self._start_button is not None:
             self._start_button.grid_configure(padx=(0, button_gap), ipady=size_mode + 1)
         if self._stop_button is not None:
@@ -1202,8 +1213,10 @@ class MouseJigglerApp:
 
     @staticmethod
     def _create_circle_image(diameter: int, color: str) -> ImageTk.PhotoImage:
-        image = Image.new("RGBA", (diameter, diameter), (255, 0, 0, 0))
+        oversample = 4
+        size = diameter * oversample
+        image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         draw = ImageDraw.Draw(image)
-        draw.ellipse((0, 0, diameter, diameter), fill=color)
-        return ImageTk.PhotoImage(image)
+        draw.ellipse((0, 0, size - 1, size - 1), fill=color)
+        return ImageTk.PhotoImage(image.resize((diameter, diameter), Image.LANCZOS))
 
