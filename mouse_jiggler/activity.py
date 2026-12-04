@@ -1,17 +1,26 @@
 from __future__ import annotations
 
 import logging
+import math
 import multiprocessing
 import shutil
 import subprocess
 import sys
 from random import randint
 from time import sleep
-from typing import Optional
+from typing import List, Optional, Tuple
 
 import pyautogui
 
-from .config import AppConfig
+from .config import (
+    PATTERN_CIRCLE,
+    PATTERN_NUDGE,
+    PATTERN_RANDOM,
+    PATTERN_SIDE_TO_SIDE,
+    PATTERN_UP_AND_DOWN,
+    PATTERN_ZIGZAG,
+    AppConfig,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -27,19 +36,93 @@ def _random_coordinate(limit: int, margin: int) -> int:
     return randint(lower_bound, upper_bound)
 
 
+def _clamp_coordinate(value: float, limit: int, margin: int) -> int:
+    """Keep a coordinate on screen and away from the edges when possible."""
+    max_index = max(0, limit - 1)
+    lower_bound = min(margin, max_index)
+    upper_bound = max(lower_bound, max_index - margin)
+    return int(min(max(round(value), lower_bound), upper_bound))
+
+
+CIRCLE_SEGMENTS = 12
+
+
+def build_pattern_path(
+    pattern: str,
+    start: Tuple[int, int],
+    screen_size: Tuple[int, int],
+    margin: int,
+    size: int,
+) -> List[Tuple[int, int]]:
+    """Return the points the mouse visits in one cycle of ``pattern``.
+
+    Shaped patterns are drawn around ``start`` and finish back on it, so the
+    pointer does not drift across the screen. ``size`` is how far, in pixels,
+    the pointer travels away from the start.
+    """
+    screen_width, screen_height = screen_size
+    if pattern == PATTERN_RANDOM:
+        return [(_random_coordinate(screen_width, margin), _random_coordinate(screen_height, margin))]
+
+    x, y = start
+    if pattern == PATTERN_NUDGE:
+        offsets = [(size, 0)]
+    elif pattern == PATTERN_SIDE_TO_SIDE:
+        offsets = [(-size, 0), (size, 0), (-size, 0), (size, 0)]
+    elif pattern == PATTERN_UP_AND_DOWN:
+        offsets = [(0, -size), (0, size), (0, -size), (0, size)]
+    elif pattern == PATTERN_ZIGZAG:
+        offsets = [(-size / 2, -size), (0, size), (size / 2, -size), (size, size)]
+    elif pattern == PATTERN_CIRCLE:
+        offsets = [
+            (size * math.cos(angle) - size, size * math.sin(angle))
+            for angle in (2 * math.pi * step / CIRCLE_SEGMENTS for step in range(1, CIRCLE_SEGMENTS))
+        ]
+    else:
+        offsets = []
+
+    offsets.append((0, 0))
+    return [
+        (_clamp_coordinate(x + dx, screen_width, margin), _clamp_coordinate(y + dy, screen_height, margin))
+        for dx, dy in offsets
+    ]
+
+
+def _stroke_duration(pattern: str, move_duration: float) -> float:
+    """Seconds spent on each point of the path.
+
+    A circle is one stroke made of many short segments; every other pattern
+    spends the full stroke time on each point.
+    """
+    if pattern == PATTERN_CIRCLE:
+        return move_duration / CIRCLE_SEGMENTS
+    return move_duration
+
+
 def run_jiggler(config: AppConfig) -> None:
     """Worker process that keeps the machine active.
 
-    One cycle consists of a mouse move, optional keyboard activity, and then
-    a single wait for ``config.pause_seconds`` before the next cycle.
+    One cycle consists of the mouse movement pattern, optional keyboard
+    activity, and then a single wait for ``config.pause_seconds`` before the
+    next cycle.
     """
     pyautogui.FAILSAFE = False
-    screen_width, screen_height = pyautogui.size()
+    screen_size = pyautogui.size()
 
     while True:
-        x_coord = _random_coordinate(screen_width, config.margin)
-        y_coord = _random_coordinate(screen_height, config.margin)
-        pyautogui.moveTo(x_coord, y_coord, config.move_duration)
+        if config.pattern == PATTERN_RANDOM:
+            start = (0, 0)
+        else:
+            start = tuple(pyautogui.position())
+        path = build_pattern_path(config.pattern, start, screen_size, config.margin, config.movement_size)
+        duration = _stroke_duration(config.pattern, config.move_duration)
+
+        for x_coord, y_coord in path:
+            if config.pattern == PATTERN_RANDOM:
+                pyautogui.moveTo(x_coord, y_coord, duration)
+            else:
+                # Skip PyAutoGUI's pause between calls so the strokes join up.
+                pyautogui.moveTo(x_coord, y_coord, duration, _pause=False)
 
         if config.use_keyboard_nudge:
             for key in config.key_sequence:

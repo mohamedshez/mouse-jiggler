@@ -5,17 +5,16 @@
 > This application keeps your computer active by moving the mouse cursor at intervals, preventing sleep mode and maintaining activity for apps like Microsoft Teams. It has a user-friendly interface with start/stop buttons for easy control, ensuring your computer stays awake and connected.
 
 ## Features
-- Start/Stop Controls: Easily start or stop the mouse jiggling process using clear action buttons.
-- Presets and Quick Settings: Pick from `Gentle`, `Balanced`, or `Active`, then fine-tune timing, move duration, and edge margin.
+- Ready-to-run apps: Download `MouseJiggler.exe` for Windows or `MouseJiggler.app` for Mac from the releases page. No Python needed.
+- Movement presets: Pick how the mouse moves. `Balanced`, `Subtle`, `Zig-zag`, `Side to side`, `Up and down`, or `Circle`.
+- Simple main view: Status, `Start`, `Stop` and the movement picker. Everything else is tucked under `Advanced settings`.
+- Sliders: Fine-tune timing, movement size, speed and edge distance with sliders, or type an exact value in the box beside each one.
 - Live Status Panel: See whether the jiggler is running, how long it has been active, and what it is currently doing.
-- Keyboard Activity Toggle: Optionally add keyboard nudges for stricter idle detection, or keep the app mouse-only.
+- Keyboard Activity Toggle: Optionally add key presses for stricter idle detection, or keep the app mouse-only.
 - Appearance Modes: Choose `Auto`, `Light`, or `Dark`. In `Auto`, the app follows the system theme on macOS and Windows.
-- Saved Preferences: The app remembers your window size, selected preset, custom settings, keyboard toggle, and appearance mode between runs.
-- Safe Close: Ensures the jiggler process is terminated safely when closing the application.
-- Logging: Logs important events and errors for debugging and monitoring purposes.
-- Windows Sleep Prevention: When the jiggler is running on Windows, the app asks Windows to keep the system and display awake until you stop it or close the app.
-- macOS Sleep Prevention: When the jiggler is running on macOS, the app starts the built-in `caffeinate` helper so idle power-saving sleep does not stop the application.
-- Cross-Platform: Works on Windows and macOS. A ready-to-run Windows `.exe` is published with each release.
+- Saved Preferences: The app remembers your window size, movement, custom settings, keyboard toggle, and appearance mode between runs.
+- Sleep Prevention: While the jiggler runs, the app asks Windows or macOS not to sleep. This does not override closing the laptop lid.
+- Safe Close: The jiggler process is stopped when you close the app.
 
 ## Project structure
 
@@ -23,14 +22,16 @@ The codebase is organized into small modules so it is easier to read and configu
 
 - `main.py` – lightweight entrypoint that wires the app together.
 - `mouse_jiggler/config.py` – central application settings.
-- `mouse_jiggler/activity.py` – background process and macOS keep-awake logic.
+- `mouse_jiggler/activity.py` – movement patterns, background process and keep-awake logic.
 - `mouse_jiggler/ui.py` – Tkinter user interface.
 
-## Windows download
+## Download
 
-You do not need Python to run the app on Windows.
+You do not need Python to run the app. Open the [latest release](https://github.com/mohamedshez/mouse-jiggler/releases/latest) and pick the file for your computer.
 
-1. Open the [latest release](https://github.com/mohamedshez/mouse-jiggler/releases/latest) and download `MouseJiggler-<version>-windows-x64.zip`.
+### Windows
+
+1. Download `MouseJiggler-<version>-windows-x64.zip`.
 2. Right-click the zip and choose **Extract All**.
 3. Open the `MouseJiggler` folder and run `MouseJiggler.exe`. Keep the `_internal` folder next to it.
 
@@ -38,11 +39,23 @@ The app is not code-signed, so Windows SmartScreen may show a warning the first 
 
 Settings are saved in `%APPDATA%\Mouse Jiggler\settings.json`.
 
-### Build the Windows app yourself
+### Mac (Apple Silicon)
 
-On a Windows machine with Python installed, run `build_windows.bat`. The app is written to `dist\MouseJiggler\MouseJiggler.exe`.
+1. Download `MouseJiggler-<version>-macos-arm64.zip` and double-click it to unzip.
+2. Move `MouseJiggler.app` to your Applications folder.
+3. The app is not signed by Apple, so the first time right-click it and choose **Open**, then **Open** again. If macOS still refuses, go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+4. When you click Start, macOS asks for **Accessibility** permission. Allow it in **System Settings > Privacy & Security > Accessibility**, otherwise the mouse will not move.
 
-Releases are built by GitHub Actions: pushing a version tag such as `v2.0.0` runs `.github/workflows/windows-release.yml`, which tests, builds, zips and publishes the release.
+This build is for Macs with an Apple chip (M1 or newer). On an Intel Mac, run from source as described below.
+
+Settings are saved in `~/Library/Application Support/Mouse Jiggler/settings.json`.
+
+### Build the apps yourself
+
+- Windows: run `build_windows.bat`. The app is written to `dist\MouseJiggler\MouseJiggler.exe`.
+- Mac: run `./build_macos.sh`. The app is written to `dist/MouseJiggler.app`.
+
+Releases are built by GitHub Actions: pushing a version tag such as `v2.1.0` runs `.github/workflows/release.yml`, which tests, builds, zips and publishes both apps.
 
 ## Dependencies
 - Python: The application is written in Python and requires the Python interpreter to run.
@@ -83,42 +96,38 @@ python -m unittest discover -s tests -v
 
 ## How to use
 
-### UI quick guide
+1. Pick a movement from the list. A short description appears underneath.
+2. Click `Start`. The status changes to `Running` and shows how long it has been active.
+3. Click `Stop` to turn it off. Settings unlock again once it is stopped.
 
-- The `Start`, `Stop`, and `Reset to default` buttons are in the **Controls** section.
-- Use the `View` switch to choose `Simple` or `Advanced`.
-- `Simple` shows just the basics: Start, Stop, and `How active?`.
-- `Advanced` shows the extra options like theme, timing, edge distance, key presses, and `Reset`.
-- Click `Start` to turn the jiggler **on**.
-- Click `Stop` to turn the jiggler **off**.
-- When it is running, the status changes to `Running` and the app shows how long it has been active.
-- When it is stopped, the status changes to `Stopped` and you can edit the settings again.
-- Use the `Theme` dropdown in **Settings** to choose `Auto`, `Light`, or `Dark`.
-- In `Auto`, the app follows the current macOS system appearance and updates while the app is open.
+Keyboard shortcuts: `Enter` starts, `Esc` stops, and `Ctrl + Q` (`Command + Q` on Mac) closes the app.
 
-### Recommended defaults
+### Movements
 
-- The default preset is `Balanced`.
-- `Repeat every` is `15` seconds by default.
-- `Mouse move length per nudge` is `0.25` seconds by default.
-- The `0.25` value is **not** how often it runs. It only controls how long each mouse movement animation lasts.
-- Preset timing defaults are:
-  - `Active` = `10` seconds
-  - `Balanced` = `15` seconds
-  - `Gentle` = `30` seconds
-- One activity cycle means: move the mouse, optionally send the keyboard activity, then wait the chosen number of seconds before repeating.
+| Movement | What the mouse does | Repeats every |
+| --- | --- | --- |
+| `Balanced` (default) | Glides to a random spot on the screen | 15 seconds |
+| `Subtle` | A tiny nudge and back, barely noticeable | 30 seconds |
+| `Zig-zag` | A fast zig-zag up and down | 5 seconds |
+| `Side to side` | Sweeps left and right | 5 seconds |
+| `Up and down` | Sweeps up and down | 5 seconds |
+| `Circle` | Draws a smooth circle | 10 seconds |
 
-### Basic steps
+Every movement except `Balanced` is drawn around wherever the pointer already is and finishes back on that spot.
 
-- Choose a preset that matches how active you want the app to be.
-- Choose an appearance mode if you do not want the app to follow the system theme automatically.
-- Optionally tweak `Repeat every`, `Mouse move time`, `Keep away from screen edges`, or `Press keys too`.
-- Click `Start` to begin.
-- Click `Stop` to pause the jiggler and unlock the settings again.
-- Use `Reset to default` to quickly get back to the recommended settings.
-- Keyboard shortcuts: `Enter` starts, `Esc` stops, and `Command/Ctrl + Q` closes the app.
-- On macOS, starting the jiggler also prevents idle sleep until you stop it or close the app. This does not override manually forcing sleep or closing the laptop lid.
-- Your last-used window size and settings are saved automatically when you close the app.
+### Advanced settings
+
+Click `Advanced settings` to show them. Each one has a slider and a box for typing an exact value.
+
+- `Repeat every`: seconds to wait between movements.
+- `Movement size`: how far the pointer travels from where it started, in pixels. Not used by `Balanced`.
+- `Time per stroke`: seconds spent on each stroke of the movement. Lower is faster. For `Circle` it is the time for the whole circle.
+- `Keep from edges`: how close to the screen edges the pointer may go, in pixels.
+- `Also press keys`: also presses Shift, then types and deletes one letter. This helps with stricter idle checks, but it types into whichever app is in front.
+- `Theme`: `Auto`, `Light` or `Dark`.
+- `Reset`: returns everything to the `Balanced` movement.
+
+Choosing a movement loads its recommended values into the sliders; adjust them afterwards if you like. Your window size and settings are saved when you close the app.
 
 ## License
 This project is licensed under the MIT License by the original author - see the [LICENSE](LICENSE) file for details.
