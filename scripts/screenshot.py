@@ -39,7 +39,8 @@ def main() -> None:
             print(
                 f"{name}: window {root.winfo_width()}x{root.winfo_height()}, "
                 f"screen {root.winfo_screenwidth()}x{root.winfo_screenheight()}, "
-                f"content needs {app._scroll_body.winfo_reqheight()}, scrollbar {app._scroll_visible}"
+                f"content needs {app._scroll_body.winfo_reqheight()}, scrollbar {app._scroll_visible}, "
+                f"client area at {left},{top}, usable screen rows {app._usable_screen_rows()}"
             )
 
         capture("simple")
@@ -51,6 +52,7 @@ def main() -> None:
         app._theme_mode.set("Dark")
         app._apply_theme(force=True)
         capture("advanced-dark")
+        ImageGrab.grab().save(output_dir / "whole-screen.png")
         root.destroy()
 
 

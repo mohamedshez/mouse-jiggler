@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageTk
 from .activity import JigglerService
 from .config import PATTERN_RANDOM, AppConfig
 from .preferences import PreferenceStore, UserPreferences
-from .theme import AUTO_THEME, palette_for_theme, resolve_theme_mode
+from .theme import AUTO_THEME, ThemePalette, palette_for_theme, resolve_theme_mode
 
 LOGGER = logging.getLogger(__name__)
 
@@ -37,7 +37,10 @@ else:
 # Window sizing: the window grows to fit its content, up to the screen height.
 MIN_WINDOW_WIDTH = 540
 MIN_WINDOW_HEIGHT = 360
-SCREEN_HEIGHT_RESERVE = 120  # room for the title bar and the taskbar or Dock
+WINDOW_CHROME_HEIGHT = 40  # title bar and window borders
+DOCK_AND_MENU_RESERVE = 80  # used where the usable screen area is not known
+SLIDER_THUMB_SIZE = 18
+SLIDER_TROUGH_HEIGHT = 6
 SCROLL_STEP_PIXELS = 24
 
 SHOW_ADVANCED_LABEL = "\u25b8  Advanced settings"
@@ -82,6 +85,7 @@ class MouseJigglerApp:
         self._size_scale: Optional[ttk.Scale] = None
         self._size_entry: Optional[ttk.Entry] = None
         self._syncing_sliders = False
+        self._slider_images: Dict[str, tuple] = {}
         self._keyboard_checkbox: Optional[ttk.Checkbutton] = None
         self._theme_combo: Optional[ttk.Combobox] = None
         self._timer_job: Optional[str] = None
@@ -112,6 +116,8 @@ class MouseJigglerApp:
         self._apply_running_state(is_running=False)
         self._apply_view_mode()
         self._root.after_idle(self._set_initial_focus)
+        # Once the window is on screen its position is known, so check it fits.
+        self._root.after_idle(self._fit_window_to_content)
 
     def run(self) -> None:
         self._root.protocol("WM_DELETE_WINDOW", self.close)
@@ -290,22 +296,51 @@ class MouseJigglerApp:
             steps = -int(event.delta / 120) * 3
         self._canvas.yview_scroll(steps, "units")
 
+    def _usable_screen_rows(self) -> tuple[int, int]:
+        """Return the top and bottom of the screen area not covered by the taskbar or Dock."""
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                from ctypes import wintypes
+
+                work_area = wintypes.RECT()
+                spi_get_work_area = 0x0030
+                if ctypes.windll.user32.SystemParametersInfoW(spi_get_work_area, 0, ctypes.byref(work_area), 0):
+                    return work_area.top, work_area.bottom
+            except (AttributeError, OSError):
+                pass
+
+        return 0, self._root.winfo_screenheight() - DOCK_AND_MENU_RESERVE
+
     def _fit_window_to_content(self) -> None:
-        """Grow the window so nothing is cut off, without exceeding the screen."""
+        """Grow the window so nothing is cut off, and keep all of it on screen."""
         if self._scroll_body is None:
             return
 
         self._root.update_idletasks()
+        screen_top, screen_bottom = self._usable_screen_rows()
         needed_height = self._scroll_body.winfo_reqheight()
-        available_height = max(MIN_WINDOW_HEIGHT, self._root.winfo_screenheight() - SCREEN_HEIGHT_RESERVE)
+        available_height = max(MIN_WINDOW_HEIGHT, screen_bottom - screen_top - WINDOW_CHROME_HEIGHT)
         target_height = min(needed_height, available_height)
 
-        current_width = self._root.winfo_width()
-        current_height = self._root.winfo_height()
-        if current_width <= 1:
-            current_width = self._initial_width
-        if current_height < target_height:
-            self._root.geometry(f"{max(current_width, MIN_WINDOW_WIDTH)}x{target_height}")
+        width = self._root.winfo_width()
+        height = self._root.winfo_height()
+        if width <= 1:
+            width = self._initial_width
+        width = max(width, MIN_WINDOW_WIDTH)
+        if height < target_height:
+            height = target_height
+            self._root.geometry(f"{width}x{height}")
+
+        if not self._root.winfo_viewable():
+            return
+
+        # Move the window up if growing it pushed the bottom behind the taskbar.
+        window_top = self._root.winfo_y()
+        lowest_top = screen_bottom - height - WINDOW_CHROME_HEIGHT
+        if window_top > lowest_top:
+            new_top = max(screen_top, lowest_top)
+            self._root.geometry(f"{width}x{height}+{self._root.winfo_x()}+{new_top}")
 
     def _configure_style(self) -> None:
         style = ttk.Style(self._root)
@@ -394,7 +429,7 @@ class MouseJigglerApp:
         self._track_wrap_label(subtitle_label)
 
     def _build_status_card(self, parent: ttk.Frame) -> None:
-        status_frame = ttk.LabelFrame(parent, text="Status", style="Section.TLabelframe")
+        status_frame = ttk.LabelFrame(parent, text="", style="Section.TLabelframe")
         status_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 12))
         status_frame.columnconfigure(0, weight=0)
         status_frame.columnconfigure(1, weight=1)
@@ -402,7 +437,10 @@ class MouseJigglerApp:
 
         self._refresh_status_images(self._status_indicator_size)
 
-        self._status_circle = ttk.Label(status_frame)
+        self._status_circle = ttk.Label(status_frame, style="StatusDetail.TLabel")
+        stopped_image = self._status_images["stopped"]
+        self._status_circle.configure(image=stopped_image)
+        self._status_circle.image = stopped_image
         self._status_circle.grid(row=0, column=0, rowspan=3, sticky="n", padx=(0, 16), pady=(4, 0))
 
         ttk.Label(status_frame, textvariable=self._status_text, style="StatusTitle.TLabel").grid(
@@ -421,10 +459,12 @@ class MouseJigglerApp:
         )
 
     def _build_settings_card(self, parent: ttk.Frame) -> None:
-        settings_frame = ttk.LabelFrame(parent, text="Movement", style="Section.TLabelframe")
+        settings_frame = ttk.LabelFrame(parent, text="", style="Section.TLabelframe")
         settings_frame.grid(row=3, column=0, sticky="nsew", pady=(0, 12))
         settings_frame.columnconfigure(0, weight=1)
         self._settings_frame = settings_frame
+
+        ttk.Label(settings_frame, text="Movement", style="StatusTitle.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 6))
 
         preset_names = [preset.name for preset in self._config.activity_presets]
         self._preset_combo = ttk.Combobox(
@@ -435,7 +475,7 @@ class MouseJigglerApp:
             style="Focus.TCombobox",
             font=self._input_font,
         )
-        self._preset_combo.grid(row=0, column=0, sticky="ew", pady=(2, 8))
+        self._preset_combo.grid(row=1, column=0, sticky="ew", pady=(2, 8))
         self._preset_combo.bind("<<ComboboxSelected>>", self._on_preset_selected)
 
         preset_description_label = ttk.Label(
@@ -444,7 +484,7 @@ class MouseJigglerApp:
             style="SectionHint.TLabel",
             justify="left",
         )
-        preset_description_label.grid(row=1, column=0, sticky="ew", pady=(0, 6))
+        preset_description_label.grid(row=2, column=0, sticky="ew", pady=(0, 6))
         self._track_wrap_label(preset_description_label)
 
         self._advanced_toggle = ttk.Button(
@@ -454,10 +494,10 @@ class MouseJigglerApp:
             style="Link.TButton",
             takefocus=False,
         )
-        self._advanced_toggle.grid(row=2, column=0, sticky="w", pady=(4, 0))
+        self._advanced_toggle.grid(row=3, column=0, sticky="w", pady=(4, 0))
 
         advanced_frame = ttk.Frame(settings_frame, style="Surface.TFrame")
-        advanced_frame.grid(row=3, column=0, sticky="ew", pady=(8, 0))
+        advanced_frame.grid(row=4, column=0, sticky="ew", pady=(8, 0))
         advanced_frame.columnconfigure(1, weight=1)
         self._advanced_settings_frame = advanced_frame
 
@@ -870,20 +910,9 @@ class MouseJigglerApp:
             fieldbackground=[("disabled", palette.surface_background)],
             foreground=[("disabled", palette.secondary_text_color)],
         )
-        self._style.configure(
-            "Horizontal.TScale",
-            background=palette.accent_color,
-            troughcolor=palette.surface_border,
-            bordercolor=palette.surface_background,
-            lightcolor=palette.accent_color,
-            darkcolor=palette.accent_color,
-        )
-        self._style.map(
-            "Horizontal.TScale",
-            background=[("disabled", palette.surface_border), ("active", palette.accent_color)],
-            lightcolor=[("disabled", palette.surface_border)],
-            darkcolor=[("disabled", palette.surface_border)],
-        )
+        slider_style = self._ensure_slider_style(resolved_theme, palette)
+        for scale in self._slider_scales:
+            scale.configure(style=slider_style)
         self._style.configure(
             "Link.TButton",
             background=palette.surface_background,
@@ -900,7 +929,14 @@ class MouseJigglerApp:
             background=[("active", palette.surface_background), ("pressed", palette.surface_background)],
             foreground=[("active", palette.text_color)],
         )
-        self._style.configure("TButton", foreground=palette.text_color)
+        self._style.configure(
+            "TButton",
+            background=palette.button_secondary_background,
+            foreground=palette.button_secondary_text,
+            bordercolor=palette.surface_border,
+            lightcolor=palette.button_secondary_background,
+            darkcolor=palette.button_secondary_background,
+        )
         self._style.map(
             "Primary.TButton",
             background=[("!disabled", palette.accent_color), ("disabled", palette.surface_border)],
@@ -920,9 +956,32 @@ class MouseJigglerApp:
         )
         self._style.map(
             "TButton",
-            background=[("disabled", palette.surface_border)],
+            background=[("disabled", palette.surface_border), ("active", palette.surface_border)],
             foreground=[("disabled", palette.secondary_text_color)],
         )
+
+    def _ensure_slider_style(self, theme_name: str, palette: ThemePalette) -> str:
+        """Return a slider style for the theme: a thin track with a round handle."""
+        style_name = f"{theme_name}.Jiggler.Horizontal.TScale"
+        if self._style is None:
+            return "Horizontal.TScale"
+
+        if theme_name not in self._slider_images:
+            handle = self._create_handle_image(palette.accent_color, palette.surface_background)
+            handle_disabled = self._create_handle_image(palette.input_border, palette.surface_background)
+            track = self._create_track_image(palette.surface_border)
+            self._slider_images[theme_name] = (handle, handle_disabled, track)
+
+            prefix = f"{theme_name}.Jiggler.Scale"
+            self._style.element_create(f"{prefix}.slider", "image", handle, ("disabled", handle_disabled))
+            self._style.element_create(f"{prefix}.trough", "image", track, border=(4, 0), sticky="ew")
+            self._style.layout(
+                style_name,
+                [(f"{prefix}.trough", {"sticky": "nswe", "children": [(f"{prefix}.slider", {"side": "left", "sticky": ""})]})],
+            )
+
+        self._style.configure(style_name, background=palette.surface_background)
+        return style_name
 
     def _schedule_theme_poll(self) -> None:
         self._cancel_theme_poll()
@@ -1114,6 +1173,32 @@ class MouseJigglerApp:
         if hours:
             return f"{hours:d}:{minutes:02d}:{seconds:02d}"
         return f"{minutes:02d}:{seconds:02d}"
+
+    @staticmethod
+    def _create_handle_image(fill_color: str, ring_color: str) -> ImageTk.PhotoImage:
+        """Draw the round slider handle, oversampled so the edge is smooth."""
+        oversample = 4
+        size = SLIDER_THUMB_SIZE * oversample
+        image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(image)
+        draw.ellipse((0, 0, size - 1, size - 1), fill=ring_color)
+        inset = 2 * oversample
+        draw.ellipse((inset, inset, size - 1 - inset, size - 1 - inset), fill=fill_color)
+        return ImageTk.PhotoImage(image.resize((SLIDER_THUMB_SIZE, SLIDER_THUMB_SIZE), Image.LANCZOS))
+
+    @staticmethod
+    def _create_track_image(color: str) -> ImageTk.PhotoImage:
+        """Draw the thin rounded slider track; ttk stretches its middle."""
+        oversample = 4
+        width, height = 16, SLIDER_TROUGH_HEIGHT
+        image = Image.new("RGBA", (width * oversample, height * oversample), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(image)
+        draw.rounded_rectangle(
+            (0, 0, width * oversample - 1, height * oversample - 1),
+            radius=(height * oversample) // 2,
+            fill=color,
+        )
+        return ImageTk.PhotoImage(image.resize((width, height), Image.LANCZOS))
 
     @staticmethod
     def _create_circle_image(diameter: int, color: str) -> ImageTk.PhotoImage:
