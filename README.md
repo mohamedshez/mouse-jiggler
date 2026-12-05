@@ -43,7 +43,7 @@ Settings are saved in `%APPDATA%\Mouse Jiggler\settings.json`.
 
 1. Download `MouseJiggler-<version>-macos-arm64.zip` and double-click it to unzip.
 2. Move `MouseJiggler.app` to your Applications folder.
-3. The app is not signed by Apple, so the first time right-click it and choose **Open**, then **Open** again. If macOS still refuses, go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+3. The app is not signed by Apple, so macOS blocks it the first time. Click **Done** on the warning, open **System Settings > Privacy & Security**, scroll to the Security section and click **Open Anyway** next to MouseJiggler. Or run `xattr -dr com.apple.quarantine /Applications/MouseJiggler.app` in Terminal once.
 4. When you click Start, macOS asks for **Accessibility** permission. Allow it in **System Settings > Privacy & Security > Accessibility**, otherwise the mouse will not move.
 
 This build is for Macs with an Apple chip (M1 or newer). On an Intel Mac, run from source as described below.
@@ -53,9 +53,9 @@ Settings are saved in `~/Library/Application Support/Mouse Jiggler/settings.json
 ### Build the apps yourself
 
 - Windows: run `build_windows.bat`. The app is written to `dist\MouseJiggler\MouseJiggler.exe`.
-- Mac: run `./build_macos.sh`. The app is written to `dist/MouseJiggler.app`.
+- Mac: run `./build_macos.sh`. The app is written to `dist/MouseJiggler.app`. An app you build on your own Mac opens without the Apple warning.
 
-Releases are built by GitHub Actions: pushing a version tag such as `v2.1.0` runs `.github/workflows/release.yml`, which tests, builds, zips and publishes both apps.
+Releases are built by GitHub Actions: pushing a version tag such as `v2.1.1` runs `.github/workflows/release.yml`, which tests, builds, zips and publishes both apps.
 
 ## Dependencies
 - Python: The application is written in Python and requires the Python interpreter to run.

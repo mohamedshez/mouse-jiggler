@@ -148,6 +148,20 @@ class ActivityTests(unittest.TestCase):
         mock_press.assert_not_called()
         mock_sleep.assert_called_once_with(5.0)
 
+    def test_worker_stops_when_the_app_is_gone(self) -> None:
+        class DeadApp:
+            def is_alive(self) -> bool:
+                return False
+
+        with patch("mouse_jiggler.activity.pyautogui.size", return_value=(1920, 1080)), \
+             patch("mouse_jiggler.activity.multiprocessing.parent_process", return_value=DeadApp()), \
+             patch("mouse_jiggler.activity.pyautogui.moveTo") as mock_move, \
+             patch("mouse_jiggler.activity.sleep") as mock_sleep:
+            run_jiggler(AppConfig())
+
+        mock_move.assert_not_called()
+        mock_sleep.assert_not_called()
+
     def test_run_jiggler_uses_one_pause_per_cycle(self) -> None:
         config = AppConfig(pause_seconds=15.0, move_duration=0.25, use_keyboard_nudge=True)
 

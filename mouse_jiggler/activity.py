@@ -108,8 +108,15 @@ def run_jiggler(config: AppConfig) -> None:
     """
     pyautogui.FAILSAFE = False
     screen_size = pyautogui.size()
+    # None when called directly (for example in tests) rather than as a worker.
+    app_process = multiprocessing.parent_process()
 
     while True:
+        # If the app was force-quit or crashed, stop instead of jiggling forever.
+        if app_process is not None and not app_process.is_alive():
+            LOGGER.info("The app is no longer running; stopping the jiggle process")
+            return
+
         if config.pattern == PATTERN_RANDOM:
             start = (0, 0)
         else:
@@ -241,7 +248,12 @@ class JigglerService:
             self._config = config
 
         LOGGER.info("Starting the jiggle process")
-        process = multiprocessing.Process(target=run_jiggler, args=(self._config,), name="mouse-jiggler")
+        process = multiprocessing.Process(
+            target=run_jiggler,
+            args=(self._config,),
+            name="mouse-jiggler",
+            daemon=True,
+        )
         process.start()
 
         if not process.is_alive():

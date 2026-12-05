@@ -410,6 +410,8 @@ class MouseJigglerApp:
         self._root.bind("<Escape>", lambda _event: self.stop())
         if sys.platform == "darwin":
             self._root.bind("<Command-q>", lambda _event: self.close())
+            # Quit from the menu bar or the Dock must also stop the jiggler.
+            self._root.createcommand("::tk::mac::Quit", self.close)
         self._root.bind("<Control-q>", lambda _event: self.close())
 
     def _build_header(self, parent: ttk.Frame) -> None:
