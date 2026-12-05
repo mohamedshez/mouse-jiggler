@@ -521,14 +521,14 @@ class MouseJigglerApp:
 
         self._keyboard_checkbox = ttk.Checkbutton(
             advanced_frame,
-            text="Also press keys",
+            text="Also tap the Shift key",
             variable=self._use_keyboard_nudge,
         )
         self._keyboard_checkbox.grid(row=4, column=0, columnspan=4, sticky="w", pady=(6, 0))
 
         keyboard_hint_label = ttk.Label(
             advanced_frame,
-            text="Helps with stricter idle checks, but it may type into the app you are using.",
+            text="Helps with stricter idle checks. Nothing is typed.",
             style="SectionHint.TLabel",
             justify="left",
         )
@@ -791,7 +791,7 @@ class MouseJigglerApp:
             self._runtime_text.set("Not running")
 
     def _build_running_message(self, runtime_config: AppConfig) -> str:
-        keyboard_note = "with key presses" if runtime_config.use_keyboard_nudge else "mouse only"
+        keyboard_note = "with Shift taps" if runtime_config.use_keyboard_nudge else "mouse only"
         return (
             f"{self._preset_name.get()} movement every {runtime_config.pause_seconds:g} seconds, "
             f"{keyboard_note}."

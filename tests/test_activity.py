@@ -1,4 +1,6 @@
+import os
 from pathlib import Path
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -37,14 +39,10 @@ class FakeKeepAwakeManager(KeepAwakeManager):
         self.stop_calls += 1
 
 
-class FakeProcess:
+class FakeThread:
     def __init__(self, *args, **kwargs) -> None:
-        self.args = args
         self.kwargs = kwargs
-        self.pid = 4321
         self._alive = False
-        self.terminate_calls = 0
-        self.kill_calls = 0
         self.join_calls = 0
 
     def start(self) -> None:
@@ -53,16 +51,9 @@ class FakeProcess:
     def is_alive(self) -> bool:
         return self._alive
 
-    def terminate(self) -> None:
-        self.terminate_calls += 1
-        self._alive = False
-
-    def kill(self) -> None:
-        self.kill_calls += 1
-        self._alive = False
-
     def join(self, timeout=None) -> None:
         self.join_calls += 1
+        self._alive = False
 
 
 class ActivityTests(unittest.TestCase):
@@ -148,19 +139,42 @@ class ActivityTests(unittest.TestCase):
         mock_press.assert_not_called()
         mock_sleep.assert_called_once_with(5.0)
 
-    def test_worker_stops_when_the_app_is_gone(self) -> None:
-        class DeadApp:
-            def is_alive(self) -> bool:
-                return False
+    def test_worker_does_nothing_once_stopped(self) -> None:
+        stop_event = threading.Event()
+        stop_event.set()
 
         with patch("mouse_jiggler.activity.pyautogui.size", return_value=(1920, 1080)), \
-             patch("mouse_jiggler.activity.multiprocessing.parent_process", return_value=DeadApp()), \
              patch("mouse_jiggler.activity.pyautogui.moveTo") as mock_move, \
-             patch("mouse_jiggler.activity.sleep") as mock_sleep:
-            run_jiggler(AppConfig())
+             patch("mouse_jiggler.activity.pyautogui.press") as mock_press:
+            run_jiggler(AppConfig(), stop_event)
 
         mock_move.assert_not_called()
-        mock_sleep.assert_not_called()
+        mock_press.assert_not_called()
+
+    def test_worker_stops_during_the_pause_without_waiting_it_out(self) -> None:
+        stop_event = threading.Event()
+        config = AppConfig(pause_seconds=300.0, use_keyboard_nudge=False)
+
+        with patch("mouse_jiggler.activity.pyautogui.size", return_value=(1920, 1080)), \
+             patch("mouse_jiggler.activity.pyautogui.moveTo", side_effect=lambda *args, **kwargs: stop_event.set()) as mock_move:
+            run_jiggler(config, stop_event)  # returns at once instead of pausing for 300 seconds
+
+        mock_move.assert_called_once()
+
+    def test_real_worker_thread_starts_and_stops(self) -> None:
+        service = JigglerService(AppConfig(pause_seconds=300.0, use_keyboard_nudge=False), keep_awake_manager=FakeKeepAwakeManager())
+
+        with patch("mouse_jiggler.activity.pyautogui.size", return_value=(1920, 1080)), \
+             patch("mouse_jiggler.activity.pyautogui.moveTo"):
+            self.assertTrue(service.start())
+            self.assertTrue(service.is_running)
+            self.assertFalse(service.start())
+            worker = service._thread
+
+            service.stop()
+
+        self.assertFalse(service.is_running)
+        self.assertFalse(worker.is_alive())
 
     def test_run_jiggler_uses_one_pause_per_cycle(self) -> None:
         config = AppConfig(pause_seconds=15.0, move_duration=0.25, use_keyboard_nudge=True)
@@ -211,11 +225,11 @@ class ActivityTests(unittest.TestCase):
         fake_keep_awake = FakeKeepAwakeManager()
         service = JigglerService(AppConfig(), keep_awake_manager=fake_keep_awake)
 
-        with patch("mouse_jiggler.activity.multiprocessing.Process", FakeProcess):
+        with patch("mouse_jiggler.activity.threading.Thread", FakeThread):
             started = service.start()
             self.assertTrue(started)
             self.assertTrue(service.is_running)
-            self.assertEqual(fake_keep_awake.started_with, 4321)
+            self.assertEqual(fake_keep_awake.started_with, os.getpid())
 
             service.stop()
             self.assertFalse(service.is_running)
@@ -231,7 +245,7 @@ class ActivityTests(unittest.TestCase):
             use_keyboard_nudge=False,
         )
 
-        with patch("mouse_jiggler.activity.multiprocessing.Process", FakeProcess):
+        with patch("mouse_jiggler.activity.threading.Thread", FakeThread):
             started = service.start(runtime_config)
 
         self.assertTrue(started)

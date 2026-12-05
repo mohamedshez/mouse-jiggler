@@ -10,7 +10,7 @@
 - Simple main view: Status, `Start`, `Stop` and the movement picker. Everything else is tucked under `Advanced settings`.
 - Sliders: Fine-tune timing, movement size, speed and edge distance with sliders, or type an exact value in the box beside each one.
 - Live Status Panel: See whether the jiggler is running, how long it has been active, and what it is currently doing.
-- Keyboard Activity Toggle: Optionally add key presses for stricter idle detection, or keep the app mouse-only.
+- Keyboard Activity Toggle: Optionally tap the Shift key for stricter idle detection, or keep the app mouse-only. Nothing is ever typed.
 - Appearance Modes: Choose `Auto`, `Light`, or `Dark`. In `Auto`, the app follows the system theme on macOS and Windows.
 - Saved Preferences: The app remembers your window size, movement, custom settings, keyboard toggle, and appearance mode between runs.
 - Sleep Prevention: While the jiggler runs, the app asks Windows or macOS not to sleep. This does not override closing the laptop lid.
@@ -55,7 +55,9 @@ Settings are saved in `~/Library/Application Support/Mouse Jiggler/settings.json
 - Windows: run `build_windows.bat`. The app is written to `dist\MouseJiggler\MouseJiggler.exe`.
 - Mac: run `./build_macos.sh`. The app is written to `dist/MouseJiggler.app`. An app you build on your own Mac opens without the Apple warning.
 
-Releases are built by GitHub Actions: pushing a version tag such as `v2.1.1` runs `.github/workflows/release.yml`, which tests, builds, zips and publishes both apps.
+Releases are built by GitHub Actions: pushing a version tag such as `v2.1.2` runs `.github/workflows/release.yml`, which tests, builds, zips and publishes both apps.
+
+Before anything is published, each packaged app tests itself: it starts and stops every movement in the real window and checks that the pointer moved (on Windows) and that no extra processes were started. You can run the same check with `MouseJiggler --self-test report.json`.
 
 ## Dependencies
 - Python: The application is written in Python and requires the Python interpreter to run.
@@ -123,7 +125,7 @@ Click `Advanced settings` to show them. Each one has a slider and a box for typi
 - `Movement size`: how far the pointer travels from where it started, in pixels. Not used by `Balanced`.
 - `Time per stroke`: seconds spent on each stroke of the movement. Lower is faster. For `Circle` it is the time for the whole circle.
 - `Keep from edges`: how close to the screen edges the pointer may go, in pixels.
-- `Also press keys`: also presses Shift, then types and deletes one letter. This helps with stricter idle checks, but it types into whichever app is in front.
+- `Also tap the Shift key`: taps Shift after each movement. This helps with stricter idle checks, and nothing is typed into your apps.
 - `Theme`: `Auto`, `Light` or `Dark`.
 - `Reset`: returns everything to the `Balanced` movement.
 

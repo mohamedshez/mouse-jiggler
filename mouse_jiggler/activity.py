@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import logging
 import math
-import multiprocessing
+import os
 import shutil
 import subprocess
 import sys
+import threading
 from random import randint
 from time import sleep
 from typing import List, Optional, Tuple
@@ -99,24 +100,23 @@ def _stroke_duration(pattern: str, move_duration: float) -> float:
     return move_duration
 
 
-def run_jiggler(config: AppConfig) -> None:
-    """Worker process that keeps the machine active.
+def run_jiggler(config: AppConfig, stop_event: Optional[threading.Event] = None) -> None:
+    """Background worker that keeps the machine active until ``stop_event`` is set.
 
     One cycle consists of the mouse movement pattern, optional keyboard
     activity, and then a single wait for ``config.pause_seconds`` before the
     next cycle.
+
+    It runs as a thread inside the app rather than as a separate process: on
+    macOS every extra process of an app bundle shows up as another Dock icon.
     """
     pyautogui.FAILSAFE = False
     screen_size = pyautogui.size()
-    # None when called directly (for example in tests) rather than as a worker.
-    app_process = multiprocessing.parent_process()
 
-    while True:
-        # If the app was force-quit or crashed, stop instead of jiggling forever.
-        if app_process is not None and not app_process.is_alive():
-            LOGGER.info("The app is no longer running; stopping the jiggle process")
-            return
+    def stopped() -> bool:
+        return stop_event is not None and stop_event.is_set()
 
+    while not stopped():
         if config.pattern == PATTERN_RANDOM:
             start = (0, 0)
         else:
@@ -125,17 +125,22 @@ def run_jiggler(config: AppConfig) -> None:
         duration = _stroke_duration(config.pattern, config.move_duration)
 
         for x_coord, y_coord in path:
+            if stopped():
+                return
             if config.pattern == PATTERN_RANDOM:
                 pyautogui.moveTo(x_coord, y_coord, duration)
             else:
                 # Skip PyAutoGUI's pause between calls so the strokes join up.
                 pyautogui.moveTo(x_coord, y_coord, duration, _pause=False)
 
-        if config.use_keyboard_nudge:
+        if config.use_keyboard_nudge and not stopped():
             for key in config.key_sequence:
                 pyautogui.press(key)
 
-        sleep(config.pause_seconds)
+        if stop_event is None:
+            sleep(config.pause_seconds)
+        elif stop_event.wait(config.pause_seconds):
+            return
 
 
 # SetThreadExecutionState flags (Windows).
@@ -224,17 +229,20 @@ class KeepAwakeManager:
 
 
 class JigglerService:
-    """Start and stop the background jiggler process."""
+    """Start and stop the background jiggler thread."""
 
     def __init__(self, config: AppConfig, keep_awake_manager: Optional[KeepAwakeManager] = None) -> None:
         self._config = config
         self._keep_awake_manager = keep_awake_manager or KeepAwakeManager()
-        self._process: Optional[multiprocessing.Process] = None
+        self._thread: Optional[threading.Thread] = None
+        self._stop_event: Optional[threading.Event] = None
 
     @property
     def is_running(self) -> bool:
-        self._reset_stale_process()
-        return self._process is not None
+        if self._thread is not None and not self._thread.is_alive():
+            self._thread = None
+            self._stop_event = None
+        return self._thread is not None
 
     @property
     def config(self) -> AppConfig:
@@ -247,47 +255,32 @@ class JigglerService:
         if config is not None:
             self._config = config
 
-        LOGGER.info("Starting the jiggle process")
-        process = multiprocessing.Process(
+        LOGGER.info("Starting the jiggler")
+        stop_event = threading.Event()
+        # A daemon thread ends with the app, so a crash or force-quit cannot leave it running.
+        thread = threading.Thread(
             target=run_jiggler,
-            args=(self._config,),
+            args=(self._config, stop_event),
             name="mouse-jiggler",
             daemon=True,
         )
-        process.start()
+        thread.start()
 
-        if not process.is_alive():
-            LOGGER.error("Failed to start the jiggle process")
-            return False
-
-        self._process = process
-        self._keep_awake_manager.start(process.pid)
-        LOGGER.info("Jiggle process started successfully")
+        self._thread = thread
+        self._stop_event = stop_event
+        self._keep_awake_manager.start(os.getpid())
+        LOGGER.info("Jiggler started")
         return True
 
     def stop(self) -> None:
-        self._stop_process()
+        thread, stop_event = self._thread, self._stop_event
+        self._thread = None
+        self._stop_event = None
+
+        if stop_event is not None:
+            stop_event.set()
+        if thread is not None and thread.is_alive():
+            # The thread notices the event between strokes; it may be finishing one.
+            thread.join(timeout=2)
+
         self._keep_awake_manager.stop()
-
-    def _reset_stale_process(self) -> None:
-        if self._process is None:
-            return
-
-        if not self._process.is_alive():
-            self._process.join(timeout=0)
-            self._process = None
-
-    def _stop_process(self) -> None:
-        process = self._process
-        if process is None:
-            return
-
-        if process.is_alive():
-            process.terminate()
-            process.join(timeout=2)
-            if process.is_alive():
-                process.kill()
-                process.join(timeout=2)
-
-        self._process = None
-
