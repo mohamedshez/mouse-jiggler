@@ -59,25 +59,30 @@ jobs:
           --osx-bundle-identifier com.mohamedshez.mousejiggler
           main.py
 
-      - name: Smoke test app
+      # The packaged app tests itself: it starts and stops every movement in
+      # the real window, checks the pointer moved and that no extra processes
+      # appear. macOS runners cannot grant Accessibility permission, so pointer
+      # movement is only required on Windows.
+      - name: Self-test packaged app
+        timeout-minutes: 5
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then
             app=dist/MouseJiggler/MouseJiggler.exe
+            flags="--require-movement"
           else
             app=dist/MouseJiggler.app/Contents/MacOS/MouseJiggler
+            flags=""
           fi
-          "$app" &
-          pid=$!
-          sleep 10
-          if ! kill -0 "$pid" 2>/dev/null; then
-            echo "The app exited early."
-            exit 1
-          fi
-          kill "$pid" || true
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            taskkill //F //IM MouseJiggler.exe || true
-          fi
-          echo "The app started and stayed running."
+          status=0
+          "$app" --self-test self-test-report.json $flags || status=$?
+          cat self-test-report.json
+          exit $status
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: self-test-${{ matrix.platform }}
+          path: self-test-report.json
 
       - name: Package zip
         id: package

@@ -1,12 +1,17 @@
-## Mouse Jiggler 2.1.1
+## Mouse Jiggler 2.1.2
 
 Ready-to-run apps for Windows and Mac. No Python install is needed.
 
-### Fixed in 2.1.1
+### Fixed in 2.1.2
 
-- If the app was force-quit or crashed while running, the mouse kept moving in the background. The jiggler now stops by itself when the app is gone.
-- On a Mac, quitting from the menu bar or the Dock now stops the jiggler cleanly.
-- Corrected the Mac install steps below for current macOS versions.
+- **Mac: extra Dock icons.** Every press of Start added another MouseJiggler icon to the Dock. The jiggler now runs inside the app itself, so there is only ever one.
+- **Nothing is typed any more.** The keyboard option used to type a letter and delete it, which could land in whatever app you were using. It now only taps the Shift key.
+- If the app is force-quit or crashes while running, the mouse stops moving with it.
+- On a Mac, quitting from the menu bar or the Dock stops the jiggler cleanly.
+
+### Tested
+
+Each packaged app now tests itself before release: it starts and stops all six movements in the real window and checks that the pointer moved and that no extra processes were started.
 
 ### Install on Windows
 

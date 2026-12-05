@@ -78,7 +78,8 @@ class AppConfig:
     max_margin: int = 500
     min_movement_size: int = 5
     max_movement_size: int = 800
-    key_sequence: tuple[str, ...] = ("shift", "b", "backspace")
+    # Shift alone counts as keyboard activity and never types anything.
+    key_sequence: tuple[str, ...] = ("shift",)
     icon_path: Path = field(default_factory=lambda: ASSETS_DIR / "mouse-icon.ico")
     log_level: int = logging.INFO
     log_format: str = "%(asctime)s - %(levelname)s - %(message)s"
