@@ -1,0 +1,129 @@
+name: Build and release
+
+# Pushing a version tag (for example v2.1.0) builds the Windows and macOS apps,
+# zips them and publishes them as a GitHub release. Pull requests and
+# "Run workflow" build and test the apps without publishing anything.
+on:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows-x64
+          - os: macos-latest
+            platform: macos-arm64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-build.txt
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Capture window screenshots
+        if: runner.os == 'Windows'
+        run: python scripts/screenshot.py screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: screenshots
+          path: screenshots
+
+      - name: Build app
+        run: >
+          python -m PyInstaller --noconfirm --clean --windowed
+          --name MouseJiggler
+          --icon assets/mouse-icon.ico
+          --add-data "assets:assets"
+          --osx-bundle-identifier com.mohamedshez.mousejiggler
+          main.py
+
+      - name: Smoke test app
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            app=dist/MouseJiggler/MouseJiggler.exe
+          else
+            app=dist/MouseJiggler.app/Contents/MacOS/MouseJiggler
+          fi
+          "$app" &
+          pid=$!
+          sleep 10
+          if ! kill -0 "$pid" 2>/dev/null; then
+            echo "The app exited early."
+            exit 1
+          fi
+          kill "$pid" || true
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            taskkill //F //IM MouseJiggler.exe || true
+          fi
+          echo "The app started and stayed running."
+
+      - name: Package zip
+        id: package
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="$GITHUB_REF_NAME"
+          else
+            version="dev-${GITHUB_SHA:0:7}"
+          fi
+          zip="MouseJiggler-$version-${{ matrix.platform }}.zip"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp README.md LICENSE dist/MouseJiggler/
+            (cd dist && 7z a -tzip "../$zip" MouseJiggler)
+          else
+            ditto -c -k --keepParent dist/MouseJiggler.app "$zip"
+          fi
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.platform }}
+          path: ${{ steps.package.outputs.zip }}
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd packages
+          sha256sum MouseJiggler-*.zip > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" MouseJiggler-*.zip SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Mouse Jiggler $GITHUB_REF_NAME" \
+            --notes-file ../RELEASE_NOTES.md \
+            --latest
