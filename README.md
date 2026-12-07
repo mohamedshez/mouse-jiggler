@@ -1,6 +1,6 @@
 # 🖱️ Mouse Jiggler
 
-Moves the mouse so your computer stays awake and apps such as Microsoft Teams stay active. Press Start. Press Stop.
+Moves the mouse so your computer stays awake and apps stay active. Press Start. Press Stop.
 
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3178c6?style=flat-square&labelColor=333333&logo=python&logoColor=white)
 ![PyAutoGUI 0.9](https://img.shields.io/badge/PyAutoGUI-0.9-3178c6?style=flat-square&labelColor=333333)
