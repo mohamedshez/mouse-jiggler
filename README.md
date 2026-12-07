@@ -1,10 +1,25 @@
+<div align="center">
+
+<img src="assets/mouse-icon.ico" alt="Mouse Jiggler logo" width="88">
+
 # Mouse Jiggler
 
-## Description
+**Keeps your computer awake by moving the mouse for you.**
 
-> This application keeps your computer active by moving the mouse cursor at intervals, preventing sleep mode and maintaining activity for apps like Microsoft Teams. It has a user-friendly interface with start/stop buttons for easy control, ensuring your computer stays awake and connected.
+### [⬇️ Download for Windows or Mac](https://github.com/mohamedshez/mouse-jiggler/releases/latest)
+
+[How to use](#how-to-use) · [Run from source](#run-it-from-source) · [What is in this repository](#what-is-in-this-repository) · [Release notes](RELEASE_NOTES.md)
+
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3178c6?logo=python&logoColor=white)
+![Windows x64](https://img.shields.io/badge/Windows-x64-3178c6)
+![macOS Apple silicon](https://img.shields.io/badge/macOS-Apple_silicon-121619?logo=apple)
+
+</div>
+
+Mouse Jiggler moves the cursor at intervals, which stops your computer going to sleep and keeps apps such as Microsoft Teams active. You start and stop it with a button.
 
 ## Features
+
 - Ready-to-run apps: Download `MouseJiggler.exe` for Windows or `MouseJiggler.app` for Mac from the releases page. No Python needed.
 - Movement presets: Pick how the mouse moves. `Balanced`, `Subtle`, `Zig-zag`, `Side to side`, `Up and down`, or `Circle`.
 - Simple main view: Status, `Start`, `Stop` and the movement picker. Everything else is tucked under `Advanced settings`.
@@ -15,15 +30,6 @@
 - Saved Preferences: The app remembers your window size, movement, custom settings, keyboard toggle, and appearance mode between runs.
 - Sleep Prevention: While the jiggler runs, the app asks Windows or macOS not to sleep. This does not override closing the laptop lid.
 - Safe Close: The jiggler process is stopped when you close the app.
-
-## Project structure
-
-The codebase is organized into small modules so it is easier to read and configure:
-
-- `main.py` – lightweight entrypoint that wires the app together.
-- `mouse_jiggler/config.py` – central application settings.
-- `mouse_jiggler/activity.py` – movement patterns, background process and keep-awake logic.
-- `mouse_jiggler/ui.py` – Tkinter user interface.
 
 ## Download
 
@@ -49,52 +55,6 @@ Settings are saved in `%APPDATA%\Mouse Jiggler\settings.json`.
 This build is for Macs with an Apple chip (M1 or newer). On an Intel Mac, run from source as described below.
 
 Settings are saved in `~/Library/Application Support/Mouse Jiggler/settings.json`.
-
-### Build the apps yourself
-
-- Windows: run `build_windows.bat`. The app is written to `dist\MouseJiggler\MouseJiggler.exe`.
-- Mac: run `./build_macos.sh`. The app is written to `dist/MouseJiggler.app`. An app you build on your own Mac opens without the Apple warning.
-
-Releases are built by GitHub Actions: pushing a version tag such as `v2.1.2` runs `.github/workflows/release.yml`, which tests, builds, zips and publishes both apps.
-
-Before anything is published, each packaged app tests itself: it starts and stops every movement in the real window and checks that the pointer moved (on Windows) and that no extra processes were started. You can run the same check with `MouseJiggler --self-test report.json`.
-
-## Dependencies
-- Python: The application is written in Python and requires the Python interpreter to run.
-- PyAutoGUI: Used for controlling the mouse and keyboard.
-- Pillow: Used for creating and manipulating images.
-
-## Steps to install:
-
-1) If you don't already have it installed, install the `python` interpreter from [python.org](https://www.python.org/downloads/)
-2) Install the dependencies by running the following command in the terminal:
-
-```bash
-pip install -r requirements.txt
-deactivate
-rm -rf venv     
-python -m venv venv
-. venv/bin/activate
-pip install -r requirements.txt --no-cache-dir
-```
-
-Run the app by executing the following command in the terminal:
-
-```bash
-python main.py
-```
-
-Or use the helper script:
-
-```bash
-./run_mj.sh
-```
-
-## Run tests
-
-```bash
-python -m unittest discover -s tests -v
-```
 
 ## How to use
 
@@ -131,6 +91,63 @@ Click `Advanced settings` to show them. Each one has a slider and a box for typi
 
 Choosing a movement loads its recommended values into the sliders; adjust them afterwards if you like. Your window size and settings are saved when you close the app.
 
+## Run it from source
+
+You need [Python](https://www.python.org/downloads/); releases are built with Python 3.12. The app uses PyAutoGUI to move the mouse and Pillow for images.
+
+On a Mac:
+
+```bash
+git clone https://github.com/mohamedshez/mouse-jiggler.git
+cd mouse-jiggler
+python3 -m venv venv
+. venv/bin/activate
+pip install -r requirements.txt
+python main.py
+```
+
+On Windows, use `python -m venv venv` and `venv\Scripts\activate` for the third and fourth lines. Once it is set up on a Mac, `./run_mj.sh` also starts the app.
+
+## Check your changes
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+### Build the apps yourself
+
+- Windows: run `build_windows.bat`. The app is written to `dist\MouseJiggler\MouseJiggler.exe`.
+- Mac: run `./build_macos.sh`. The app is written to `dist/MouseJiggler.app`. An app you build on your own Mac opens without the Apple warning.
+
+Releases are built by GitHub Actions: pushing a version tag such as `v2.1.2` runs `.github/workflows/release.yml`, which tests, builds, zips and publishes both apps.
+
+Before anything is published, each packaged app tests itself: it starts and stops every movement in the real window and checks that the pointer moved (on Windows) and that no extra processes were started. You can run the same check with `MouseJiggler --self-test report.json`.
+
+## If something goes wrong
+
+| Problem | Fix |
+| --- | --- |
+| The mouse does not move on a Mac | Allow the app in **System Settings > Privacy & Security > Accessibility**. |
+| macOS blocks the app | Click **Open Anyway** in **System Settings > Privacy & Security**. |
+| Windows shows a SmartScreen warning | Choose **More info**, then **Run anyway**. |
+| The Windows app does not start | Extract the whole zip and keep the `_internal` folder next to `MouseJiggler.exe`. |
+| The laptop sleeps when you close the lid | This is expected. The app does not override the lid. |
+
+## What is in this repository
+
+| Path | What it is |
+| --- | --- |
+| `main.py` | Starts the app. |
+| `mouse_jiggler/config.py` | The app's settings and their limits. |
+| `mouse_jiggler/activity.py` | Movement patterns, the background process and keep-awake logic. |
+| `mouse_jiggler/ui.py`, `theme.py` | The window and its light and dark themes. |
+| `mouse_jiggler/preferences.py` | Saved settings. |
+| `mouse_jiggler/selftest.py` | The check each packaged app runs on itself. |
+| `tests/` | The unit tests. |
+| `build_macos.sh`, `build_windows.bat` | Build the apps. |
+| `.github/workflows/release.yml` | Tests, builds and publishes releases. |
+
 ## License
+
 This project is licensed under the MIT License by the original author - see the [LICENSE](LICENSE) file for details.
 Free to use, modify, contribute and distribute.
