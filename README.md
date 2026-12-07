@@ -2,6 +2,10 @@
 
 Moves the mouse so your computer stays awake and apps such as Microsoft Teams stay active. Press Start. Press Stop.
 
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3178c6?style=flat-square&labelColor=333333&logo=python&logoColor=white)
+![PyAutoGUI 0.9](https://img.shields.io/badge/PyAutoGUI-0.9-3178c6?style=flat-square&labelColor=333333)
+![Pillow 11](https://img.shields.io/badge/Pillow-11-3178c6?style=flat-square&labelColor=333333)
+
 [![Download for Windows](https://img.shields.io/badge/Download-Windows-0078d4?style=for-the-badge)](https://github.com/mohamedshez/mouse-jiggler/releases/latest) [![Download for Mac](https://img.shields.io/badge/Download-Mac_(Apple_chip)-333333?style=for-the-badge&logo=apple)](https://github.com/mohamedshez/mouse-jiggler/releases/latest)
 
 ## Pick a move
